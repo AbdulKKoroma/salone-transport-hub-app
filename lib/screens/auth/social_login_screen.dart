@@ -112,7 +112,7 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
                         const SizedBox(height: 16),
                       ],
                       DropdownButtonFormField<String>(
-                        value: selected.username,
+                        initialValue: selected.username,
                         isExpanded: true,
                         decoration: InputDecoration(
                           labelText: apple ? 'Sample Apple account' : 'Switch sample profile',

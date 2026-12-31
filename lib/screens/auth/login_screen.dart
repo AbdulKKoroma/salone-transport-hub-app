@@ -117,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: () => setState(() => _hidePassword = !_hidePassword),
                   ),
                 ),
-                if (!AuthService.enabled) Align(
+                Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: _showPasswordHelp,
@@ -202,13 +202,22 @@ class _ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<_ForgotPasswordScreen> {
   final form = GlobalKey<FormState>();
+  String emailValue="";
+  bool sending=false;
 
   @override
   Widget build(BuildContext context) {
-    void submit() {
+    Future<void> submit() async {
       if (form.currentState?.validate() != true) return;
       FocusScope.of(context).unfocus();
-      showMessage(context, 'Email delivery is unavailable in this preview.');
+      if(!AuthService.enabled){showMessage(context,'Email delivery is unavailable in this preview.');return;}
+      if(sending)return;
+      setState(()=>sending=true);
+      try{
+        await Session.auth.client.auth.resetPasswordForEmail(emailValue.trim());
+        if(context.mounted)showMessage(context,'If an account matches, check your email for a reset link.');
+      }catch(_){if(context.mounted)showMessage(context,'Could not request a link. Wait a minute and try again.');}
+      finally{if(mounted)setState(()=>sending=false);}
     }
 
     return Scaffold(
@@ -251,12 +260,13 @@ class _ForgotPasswordScreenState extends State<_ForgotPasswordScreen> {
                     }
                     return null;
                   },
+                  onChanged:(v)=>emailValue=v,
                   onFieldSubmitted: (_) => submit(),
                 ),
                 const SizedBox(height: 20),
                 PrimaryButton(label: 'Send reset link', onPressed: submit),
                 const SizedBox(height: 8),
-                Text('Preview only. Email delivery is unavailable.',
+                if(!AuthService.enabled) Text('Preview only. Email delivery is unavailable.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.textSecondary)),
                 TextButton(

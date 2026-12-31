@@ -31,6 +31,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   bool _busy = false;
+  bool _adult=false;
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -61,6 +62,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _submit() async {
     if (_busy || !_formKey.currentState!.validate()) return;
     if (AuthService.enabled) {
+      if(!_adult){showMessage(context,'Children must travel through a guardian account.',error:true);return;}
       await _submitAccount();
       return;
     }
@@ -88,6 +90,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _busy = true);
     try {
       final user = await Session.auth.registerAccount(
+        adultAccount:_adult,
         email: _emailController.text,
         password: _passwordController.text,
         username: _usernameController.text,
@@ -164,6 +167,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 14),
                 ],
+                if(AuthService.enabled) CheckboxListTile(
+                  value:_adult,title:const Text('I am 18 or older'),subtitle:const Text('A guardian books and manages school rides for children.'),
+                  onChanged:(value)=>setState(()=>_adult=value??false)),
                 AppDropdown(
                   label: 'I am a',
                   icon: Icons.badge_outlined,
