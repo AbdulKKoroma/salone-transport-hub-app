@@ -19,7 +19,7 @@ class Validators {
 
   static String? password(String? value) {
     if (value == null || value.isEmpty) return 'Password is required';
-    if (value.length < 4) return 'Use at least 4 characters';
+    if (value.length < 12) return 'Use at least 12 characters';
     return null;
   }
 

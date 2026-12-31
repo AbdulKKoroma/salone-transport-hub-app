@@ -1,4 +1,5 @@
 import '../services/trip_sync.dart';
+import '../services/device_alerts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, SignOutScope;
 import '../services/auth_service.dart';
 import 'app_routes.dart';
@@ -22,12 +23,16 @@ class Session {
   static void afterLogin(AppUser user) {
     AppState.instance.currentUser = user;
     AppPreferences.instance.loadForUser(user);
-    if (AuthService.enabled) TripSync.instance.refresh();
+    if (AuthService.enabled) {
+      TripSync.instance.refresh();
+
+    }
   }
 
   /// Logs out and returns the screen to the default look.
   static Future<void> logout() async {
     if (AuthService.enabled) {
+      await DeviceAlerts.disable();
       await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
     }
     TripSync.instance.reset();

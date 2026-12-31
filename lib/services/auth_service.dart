@@ -32,6 +32,7 @@ class AuthService {
   }
 
   Future<AppUser?> registerAccount({
+    required bool adultAccount,
     required String email,
     required String password,
     required String username,
@@ -45,6 +46,7 @@ class AuthService {
       email: email.trim(),
       password: password,
       data: {
+        'adult_account': adultAccount,
         'username': username.trim().toLowerCase(),
         'full_name': name.trim(),
         'phone': phone,
