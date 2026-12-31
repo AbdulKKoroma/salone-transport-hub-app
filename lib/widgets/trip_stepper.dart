@@ -10,7 +10,12 @@ class TripStepper extends StatelessWidget {
 
   final RequestStatus status;
 
-  static const List<String> _labels = ['Requested', 'Driver accepted', 'Confirmed', 'Completed'];
+  static const List<String> _labels = [
+    'Requested',
+    'Driver accepted',
+    'Confirmed',
+    'Completed'
+  ];
 
   int get _current {
     switch (status) {
@@ -38,45 +43,62 @@ class TripStepper extends StatelessWidget {
         background: AppColors.redTint,
       );
     }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < _labels.length; i++)
-          Expanded(
-            child: Column(
-              children: [
-                Row(
+    final description =
+        'Step ${current + 1} of ${_labels.length}: ${_labels[current]}';
+    if (MediaQuery.textScalerOf(context).scale(12) >= 18) {
+      return Semantics(liveRegion: true, child: Text(description));
+    }
+    return Semantics(
+        label: description,
+        excludeSemantics: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < _labels.length; i++)
+              Expanded(
+                child: Column(
                   children: [
-                    Expanded(child: _line(i > 0 && i <= current)),
-                    _dot(i, current),
-                    Expanded(child: _line(i < _labels.length - 1 && i < current)),
+                    Row(
+                      children: [
+                        Expanded(child: _line(i > 0 && i <= current)),
+                        _dot(context, i, current),
+                        Expanded(
+                            child:
+                                _line(i < _labels.length - 1 && i < current)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _labels[i],
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight:
+                            i == current ? FontWeight.w800 : FontWeight.w500,
+                        color: i <= current
+                            ? AppColors.textPrimary
+                            : AppColors.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  _labels[i],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: i == current ? FontWeight.w800 : FontWeight.w500,
-                    color: i <= current ? AppColors.textPrimary : AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
+              ),
+          ],
+        ));
   }
 
   Widget _line(bool filled) {
-    return Container(height: 3, color: filled ? AppColors.green : AppColors.border);
+    return Container(
+        height: 3, color: filled ? AppColors.green : AppColors.border);
   }
 
-  Widget _dot(int index, int current) {
+  Widget _dot(BuildContext context, int index, int current) {
     final done = index < current || status == RequestStatus.completed;
     final active = index == current;
-    return Container(
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
       width: 24,
       height: 24,
       decoration: BoxDecoration(
@@ -87,7 +109,8 @@ class TripStepper extends StatelessWidget {
           width: active ? 3 : 2,
         ),
       ),
-      child: done ? const Icon(Icons.check, size: 15, color: Colors.white) : null,
+      child:
+          done ? const Icon(Icons.check, size: 15, color: Colors.white) : null,
     );
   }
 }

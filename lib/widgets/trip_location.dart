@@ -1,3 +1,4 @@
+import '../core/app_preferences.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -57,8 +58,9 @@ class _TripLocationState extends State<TripLocation>
         callback: (payload) {
           if (mounted &&
               payload.newRecord['owner_id'] !=
-                  Session.auth.client.auth.currentUser?.id)
+                  Session.auth.client.auth.currentUser?.id) {
             TripSync.instance.refresh();
+          }
         },
       );
     }
@@ -110,16 +112,19 @@ class _TripLocationState extends State<TripLocation>
     if (sending || !mounted || ticket != generation) return;
     sending = true;
     try {
-      if (!await Geolocator.isLocationServiceEnabled())
+      if (!await Geolocator.isLocationServiceEnabled()) {
         throw StateError('Turn on location services on your phone.');
+      }
       var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied)
+      if (perm == LocationPermission.denied) {
         perm = await Geolocator.requestPermission();
+      }
       if (perm == LocationPermission.denied ||
-          perm == LocationPermission.deniedForever)
+          perm == LocationPermission.deniedForever) {
         throw StateError(
           'Location permission is required to share. Check your phone settings.',
         );
+      }
       final fix = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
@@ -145,19 +150,20 @@ class _TripLocationState extends State<TripLocation>
         message = 'Sharing while this trip is open';
       });
     } catch (e) {
-      if (mounted && ticket == generation)
+      if (mounted && ticket == generation) {
         setState(() {
           stop();
           message = e is StateError
               ? e.message.toString()
               : 'Could not share. Check GPS and the connection, then retry.';
         });
+      }
     } finally {
       sending = false;
     }
   }
 
-  void toggle() {
+  Future<void> toggle() async {
     if (sharing) {
       setState(() {
         stop();
@@ -165,6 +171,12 @@ class _TripLocationState extends State<TripLocation>
       });
       return;
     }
+    final agreed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Share your location?'),
+      content: Text('Your assigned ${widget.peer.toLowerCase()} can see recent positions while this trip is open. Stop sharing at any time.'),
+      actions: [TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep private')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Share for this trip'))],
+    ));
+    if (!mounted || agreed != true) return;
     setState(() {
       sharing = true;
       message = 'Finding your location…';
@@ -202,7 +214,7 @@ class _TripLocationState extends State<TripLocation>
               ? 'Waiting for a recent location from your ${widget.peer.toLowerCase()}.'
               : '${widget.peer} updated at ${observed!.toLocal().toString().split(".").first}',
         ),
-        if (center != null)
+        if (center != null && !AppPreferences.instance.lowData)
           SizedBox(
             height: 190,
             child: FlutterMap(
@@ -235,15 +247,15 @@ class _TripLocationState extends State<TripLocation>
                       ),
                   ],
                 ),
-                RichAttributionWidget(
-                  attributions: [
-                    TextSourceAttribution(
-                      'OpenStreetMap contributors',
-                      onTap: () => launchUrl(
-                        Uri.parse('https://www.openstreetmap.org/copyright'),
-                      ),
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: TextButton(
+                      onPressed: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')),
+                      child: const Text('© OpenStreetMap contributors'),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
