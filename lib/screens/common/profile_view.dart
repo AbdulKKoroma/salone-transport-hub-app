@@ -1,3 +1,5 @@
+import 'edit_contact.dart';
+import '../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -31,18 +33,7 @@ class ProfileView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
-                child: user.role != UserRole.administrator
-                    ? DriverPortrait(user, radius: 44, editable: true)
-                    : Container(
-                  width: 88,
-                  height: 88,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
-                  child: Text(
-                    user.initials,
-                    style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800),
-                  ),
-                ),
+                child: DriverPortrait(user, radius: 44, editable: true),
               ),
               const SizedBox(height: 14),
               Text(
@@ -60,7 +51,7 @@ class ProfileView extends StatelessWidget {
                     InfoRow('Username', user.username),
                     InfoRow('Phone', PhoneService.display(user.phone)),
                     InfoRow('Country', user.country),
-                    InfoRow('Prices in', user.currency == 'NLe' ? 'NLe only' : 'NLe and ${user.currency}'),
+                    InfoRow('Prices in', 'NLe only'),
                     if (user.role == UserRole.driver) ...[
                       InfoRow('Type', user.driverType ?? '-'),
                       InfoRow('Vehicle', user.vehicle ?? '-'),
@@ -70,6 +61,7 @@ class ProfileView extends StatelessWidget {
                   ],
                 ),
               ),
+              if(AuthService.enabled) TextButton.icon(icon:const Icon(Icons.edit_outlined),label:const Text('Edit profile'),onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EditContact(user:user)))),
               if (user.role == UserRole.driver && !user.verified) ...[
                 const SizedBox(height: 12),
                 NoteBox(
@@ -89,7 +81,7 @@ class ProfileView extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
               SecondaryButton(
-                label: 'Settings: theme and currency',
+                label: 'Settings and notifications',
                 icon: Icons.settings_outlined,
                 onPressed: () => Navigator.pushNamed(context, AppRoutes.settings),
               ),
