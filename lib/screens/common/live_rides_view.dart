@@ -1,3 +1,7 @@
+import 'fare_offer.dart';
+import '../common/regular_rides.dart';
+import '../common/payment_cases.dart';
+import '../../services/ride_history.dart';
 import 'journey_payment.dart';
 import '../../widgets/driver_portrait.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,6 +33,14 @@ class LiveRidesView extends StatefulWidget {
 class _LiveRidesViewState extends State<LiveRidesView> {
   final _busy = <int>{};
   late bool _filtered = widget.history;
+
+  final historySearch = TextEditingController();
+  @override
+  void dispose() { historySearch.dispose(); super.dispose(); }
+
+  String query = '';
+  String historyStatus = 'All';
+  bool sevenDays = false;
 
   Future<void> _refresh() => TripSync.instance.refresh();
 
@@ -78,14 +90,14 @@ class _LiveRidesViewState extends State<LiveRidesView> {
           if(widget.selectedId!=null) return r['id']==widget.selectedId;
           if (incoming) return !_filtered || r['scheduled_at'] == null;
           final closed = r['status'] == 'completed' || r['status'] == 'cancelled' || r['expired']==true;
-          if (_filtered) return closed;
+          if (_filtered) return closed && matchesHistory(r,query,historyStatus);
           // Keep the payment action visible immediately after completion.
-          return !closed || (r['status']=='completed' && (widget.board=='passenger' && (r['paid']==null || r['payment_status']=='reported; awaiting driver confirmation') ||
+          return !closed || (r['status']=='completed' && (widget.board=='passenger' && (r['paid']==null || ['reported; awaiting driver confirmation','unpaid after review'].contains(r['payment_status'])) ||
             widget.board=='trips' && r['payment_status']=='reported; awaiting driver confirmation'));
         }).toList();
         return RefreshIndicator(
           onRefresh: _refresh,
-          child: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
+          child: ListView(key:PageStorageKey('rides-${widget.board}-${widget.selectedId}'),padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
             if(sync.error!=null) TextButton(onPressed:_refresh,child:Text(sync.error!)),
             if(widget.selectedId==null) Row(children: [
               Expanded(child: Align(alignment: Alignment.centerLeft, child: FilterChip(
@@ -94,12 +106,31 @@ class _LiveRidesViewState extends State<LiveRidesView> {
               ))),
               IconButton(tooltip: 'Refresh rides', onPressed: _refresh, icon: const Icon(Icons.refresh)),
             ]),
-            if (rows.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 32), child: Center(child: Text('No rides here yet.'))),
+            if (_filtered && !incoming && widget.selectedId == null) ...[
+              TextField(controller:historySearch,onChanged:(s)=>setState(()=>query=s),decoration:const InputDecoration(
+                labelText:'Search trip, route or payment method',prefixIcon:Icon(Icons.search))),
+              Wrap(spacing:6,children:[for(final status in ['All','completed','cancelled','expired'])
+                ChoiceChip(label:Text(status),selected:historyStatus==status,onSelected:(_)=>setState(()=>historyStatus=status))]),
+              if(widget.board=='trips') _earnings(board ?? []),
+            ],
+            if (rows.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 32), child: Text(_filtered ? 'No matching trips. Change your filters or return to current rides.' : incoming ? 'Waiting for a matching request. Pull down to refresh.' : 'Your assigned rides appear here. Open History & payments for completed trips.')),
             for (final row in rows) _card(row),
           ]),
         );
       },
     );
+  }
+
+  Widget _earnings(List<Map<String,dynamic>> rows) {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day - (sevenDays ? 6 : 0));
+    final totals = confirmedEarnings(rows,start,DateTime(now.year,now.month,now.day+1));
+    return ExpansionTile(title:const Text('Confirmed earnings'),children:[
+      Wrap(spacing:8,children:[for(final period in [false,true])
+        ChoiceChip(label: Text(period ? 'Last 7 days' : 'Today'),selected:sevenDays==period,onSelected:(_)=>setState(()=>sevenDays=period))]),
+      if(totals.isEmpty) const ListTile(title:Text('No confirmed fares for this period.')),
+      for(final entry in totals.entries) ListTile(title:Text(entry.key),trailing:Text(entry.value.toStringAsFixed(2))),
+    ]);
   }
 
   Widget _card(Map<String, dynamic> row) {
@@ -123,9 +154,48 @@ class _LiveRidesViewState extends State<LiveRidesView> {
       crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text("${row['pickup']} → ${row['destination']}", style: Theme.of(context).textTheme.titleMedium),
         Text("${row['code']} · ${labels[status] ?? status}"),
-        if (status == 'completed') const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: TripStepper(status: RequestStatus.completed),
+        Wrap(children: [for (final action in actions.entries)
+          TextButton(onPressed: _busy.contains(id) ? null : () async {
+            if (action.key == 'cancel' || action.key == 'complete') {
+              final confirmed = await confirmAction(
+                context,
+                title: action.value,
+                message: 'Apply this to ${row['code']}?',
+                confirmLabel: action.value,
+              );
+              if (!confirmed || !mounted) return;
+            }
+            await _act(id, action.key);
+          }, child: Text(action.value))]),
+        if(status=='completed' && widget.board=='passenger' && row['paid']!=null) ListTile(
+          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>JourneyReceipt(row:row))),
+          trailing:const Icon(Icons.chevron_right),leading:const Icon(Icons.receipt_long),title:Text('Payment · ${row['code']}'),
+          subtitle:Text("${row['payment_status'] ?? 'status unavailable'} · ${row['paid']} · ${row['currency']} ${row['amount']}")),
+        if(status=='completed' && widget.board=='trips' && row['paid']!=null && row['payment_status']=='reported; awaiting driver confirmation')
+          TextButton.icon(icon:const Icon(Icons.verified_outlined),label:const Text('Confirm payment received'),
+            onPressed:_busy.contains(id) ? null : ()=>_confirmPayment(id)),
+        if(status=='completed' && widget.board=='passenger' && (row['paid']==null || row['payment_status']=='unpaid after review'))
+          TextButton.icon(icon:const Icon(Icons.payments_outlined),label:Text(row['amount']==null ? 'Record agreed fare' : "Record payment · ${row['currency']} ${row['amount']}"),
+            onPressed:_busy.contains(id) ? null : ()=>_pay(id,row)),
+        if(widget.board=='passenger'&&status=='completed')TextButton.icon(icon:const Icon(Icons.repeat),label:const Text('Book this driver again'),onPressed:()async{
+      final saved=await Navigator.push(context,MaterialPageRoute(builder:(_)=>RegularOffer(ride:row)));
+      if(saved==true&&mounted)Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const RegularRides(driver:false)));}),
+      if(widget.board=='trips'&&row['payment_status']=='reported; awaiting driver confirmation')TextButton(onPressed:()async{
+        final why=await caseReason(context,'Report payment not received');if(why==null||!mounted)return;
+        try{await Session.auth.client.rpc('open_payment_case',params:{'target':id,'explanation':why});await _refresh();}
+        catch(_){if(mounted)showMessage(context,'Refresh the payment before retrying.',error:true);}
+      },child:const Text('Payment not received')),
+        if(status=='confirmed' && row['started_at']==null && row['currency']=='NLe' && (row['mode']=='Private vehicle'||row['mode']=='Taxi (private hire)'||row['amount']==null||row['legacy_offer']==true))
+          TextButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>FareOffer(ride:row))),icon:const Icon(Icons.handshake_outlined),label:const Text('Agree a fare')),
+        if (status != 'expired') Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: TripStepper(status: switch(status) {
+            'completed' => RequestStatus.completed,
+            'confirmed' => RequestStatus.confirmed,
+            'awaiting_passenger' => RequestStatus.awaitingPassenger,
+            'cancelled' => RequestStatus.cancelled,
+            _ => RequestStatus.pending,
+          }),
         ),
         if (widget.board == 'passenger' && status == 'completed')
           TextButton.icon(
@@ -146,16 +216,6 @@ class _LiveRidesViewState extends State<LiveRidesView> {
         ]),
         if(widget.board!='incoming' && ['awaiting_passenger','confirmed'].contains(status))
           TripLocation(key:ValueKey('fix-$id'),ride:id,peer:widget.board=='passenger'?'Driver':'Passenger',row:row),
-        if(status=='completed' && widget.board=='passenger' && row['paid']!=null) ListTile(
-          onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>JourneyReceipt(row:row))),
-          trailing:const Icon(Icons.chevron_right),leading:const Icon(Icons.receipt_long),title:Text('Payment · ${row['code']}'),
-          subtitle:Text("${row['payment_status'] ?? 'status unavailable'} · ${row['paid']} · ${row['currency']} ${row['amount']}")),
-        if(status=='completed' && widget.board=='trips' && row['paid']!=null && row['payment_status']=='reported; awaiting driver confirmation')
-          TextButton.icon(icon:const Icon(Icons.verified_outlined),label:const Text('Confirm payment received'),
-            onPressed:_busy.contains(id) ? null : ()=>_confirmPayment(id)),
-        if(status=='completed' && widget.board=='passenger' && row['paid']==null)
-          TextButton.icon(icon:const Icon(Icons.payments_outlined),label:Text(row['amount']==null ? 'Record agreed fare' : "Record payment · ${row['currency']} ${row['amount']}"),
-            onPressed:_busy.contains(id) ? null : ()=>_pay(id,row)),
         if(widget.board=='trips' && row['passenger_handle']!=null && ['confirmed','awaiting_passenger'].contains(status))
           DriverPortrait(AppUser(username:row['passenger_handle'],password:'',role:UserRole.passenger,name:row['contact_name']??'Passenger',phone:''),radius:24),
         if (row['contact_name'] != null) Text("${widget.board == 'passenger' ? 'Driver' : 'Passenger'} · ${row['contact_name']}"),
@@ -163,19 +223,7 @@ class _LiveRidesViewState extends State<LiveRidesView> {
         Text(scheduled == null ? 'Pickup now' : '${local.formatShortDate(scheduled)} · ${TimeOfDay.fromDateTime(scheduled).format(context)}'),
         if (row['fare'] != null) Text(row['fare'] as String),
         if ((row['note'] as String? ?? '').isNotEmpty) Text(row['note'] as String),
-        Wrap(children: [for (final action in actions.entries)
-          TextButton(onPressed: _busy.contains(id) ? null : () async {
-            if (action.key == 'cancel' || action.key == 'complete') {
-              final confirmed = await confirmAction(
-                context,
-                title: action.value,
-                message: 'Apply this to ${row['code']}?',
-                confirmLabel: action.value,
-              );
-              if (!confirmed || !mounted) return;
-            }
-            await _act(id, action.key);
-          }, child: Text(action.value))]),
+
       ],
     ));
   }
