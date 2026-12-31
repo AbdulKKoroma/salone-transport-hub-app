@@ -2,7 +2,7 @@
 begin;
 insert into auth.users(id,raw_user_meta_data)
 select ('00000000-0000-0000-0000-00000000000'||i)::uuid,
-jsonb_build_object('username','person'||i,'full_name','Person '||i,'phone','+2327700000'||i)
+jsonb_build_object('adult_account',true,'username','person'||i,'full_name','Person '||i,'phone','+2327700000'||i)
 from generate_series(1,4) i;
 update profiles set role='driver' where username='person2';
 update profiles set role='administrator' where username='person3';
