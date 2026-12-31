@@ -1,3 +1,4 @@
+import 'merchant_checkout.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -15,20 +16,12 @@ class JourneyPayment extends StatefulWidget {
 
 class _JourneyPaymentState extends State<JourneyPayment> {
   String method = 'Cash to driver';
-  final agreed = TextEditingController();
   bool saving = false;
   String? error;
-  @override
-  void dispose() {
-    agreed.dispose();
-    super.dispose();
-  }
-
   Future<void> report() async {
     final r = widget.ride;
     final amount =
-        (r['amount'] as num?)?.toDouble() ??
-        double.tryParse(agreed.text.trim());
+        (r['amount'] as num?)?.toDouble();
     if (amount == null || !amount.isFinite || amount <= 0) {
       setState(() => error = 'Enter the fare agreed with your driver.');
       return;
@@ -38,20 +31,25 @@ class _JourneyPaymentState extends State<JourneyPayment> {
       error = null;
     });
     try {
+      if(r['payment_status']=='unpaid after review'){
+        await Session.auth.client.rpc('report_replacement_payment',params:{'target':r['id'],'choice':method});
+      }else{
       await Session.auth.client.rpc(
         'record_trip_payment',
         params: {'ride': r['id'], 'choice': method, 'agreed': amount},
       );
+      }
       await TripSync.instance.refresh();
       if (mounted) Navigator.pop(context, true);
     } on PostgrestException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => error =
               'Check your connection and refresh the trip before retrying.',
         );
+      }
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -63,7 +61,7 @@ class _JourneyPaymentState extends State<JourneyPayment> {
     return Scaffold(
       appBar: AppBar(title: const Text('Trip payment')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20,20,20,24+MediaQuery.viewPaddingOf(context).bottom),
         children: [
           Text(
             r['amount'] == null
@@ -74,16 +72,9 @@ class _JourneyPaymentState extends State<JourneyPayment> {
           Text("${r['pickup']} → ${r['destination']} · ${r['code']}"),
           Text("${r['mode']} · ${r['seats']} travelling"),
           if (r['amount'] == null)
-            TextField(
-              controller: agreed,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: "Agreed fare (${r['currency']})",
-              ),
-            ),
+            const Text('This trip has no agreed fare on record. Contact support before reporting payment.'),
           const SizedBox(height: 24),
+          if(const bool.fromEnvironment('ORANGE_CHECKOUT_ENABLED') && r['currency']=='NLe' && r['amount']!=null && r['paid']==null)MerchantCheckout(ride:r['id']),
           const Text('How did you pay?'),
           Wrap(
             spacing: 8,
@@ -110,7 +101,7 @@ class _JourneyPaymentState extends State<JourneyPayment> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           FilledButton.icon(
-            onPressed: saving ? null : report,
+            onPressed: saving || r['amount']==null ? null : report,
             icon: const Icon(Icons.payments_outlined),
             label: Text(saving ? 'Saving…' : 'I paid · request confirmation'),
           ),
@@ -135,7 +126,7 @@ class JourneyReceipt extends StatelessWidget {
       'Unavailable';
   @override
   Widget build(BuildContext context) {
-    final confirmed = row['payment_status'] == 'confirmed';
+    final confirmed = ['confirmed','received by merchant'].contains(row['payment_status']);
     final fields = <String, String>{
       'Record number': "PAY-${row['receipt_id']}",
       'Trip': "${row['code']}",
@@ -155,7 +146,7 @@ class JourneyReceipt extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20,20,20,24+MediaQuery.viewPaddingOf(context).bottom),
         children: [
           Card(
             child: Padding(
@@ -205,12 +196,13 @@ class JourneyReceipt extends StatelessWidget {
                   filename: "Salone-PAY-${row['receipt_id']}.pdf",
                 );
               } catch (_) {
-                if (context.mounted)
+                if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Could not export the PDF. Please retry.'),
                     ),
                   );
+                }
               }
             },
           ),

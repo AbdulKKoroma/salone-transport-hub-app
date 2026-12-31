@@ -36,7 +36,7 @@ class CurrencyService {
   /// Currencies a passenger can pay in. The price is always set in leones (NLe);
   /// a payment in another currency is recorded in that currency and is NOT
   /// converted to leones by this app.
-  static const List<String> acceptedPayments = options;
+  static const List<String> acceptedPayments = ['NLe'];
 
   /// NLe per 1 unit of [code] (1 for NLe itself).
   static double rateFor(String code) => code == 'NLe' ? 1.0 : (nlePerUnit[code] ?? 1.0);
