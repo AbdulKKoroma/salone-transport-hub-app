@@ -1,0 +1,26 @@
+begin;
+\ir fixtures/mobility.inc
+set local role authenticated;
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000001',true);
+select public.record_trip_payment(970001,'Orange Money',null);
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000002',true);
+select public.open_payment_case(970001,'Transfer missing from driver history');
+select public.open_payment_case(970001,'Retry');
+select set_config('test.case',(select id::text from public.payment_cases),true);
+do $$begin assert(select count(*)=1 from public.payment_cases);
+begin perform public.confirm_trip_payment(970001);raise exception 'dispute ignored' using errcode='XX000';exception when raise_exception then null;end;end$$;
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000005',true);
+do $$begin assert not exists(select from public.payment_cases);
+begin perform public.resolve_payment_case(current_setting('test.case')::bigint,'received','invalid');raise exception 'unassigned decision' using errcode='XX000';exception when raise_exception then null;end;end$$;
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000004',true);
+select public.resolve_payment_case(current_setting('test.case')::bigint,'unpaid','Evidence of receipt missing');
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000001',true);
+select public.report_replacement_payment(970001,'Cash to driver');
+select public.report_replacement_payment(970001,'Cash to driver');
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000002',true);
+select public.open_payment_case(970001,'Request verification');
+select set_config('test.case',(select max(id)::text from public.payment_cases),true);
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000004',true);
+select public.resolve_payment_case(current_setting('test.case')::bigint,'received','Receipt independently verified');
+do $$begin assert exists(select from public.payments where request_id=970001 and status='confirmed');assert exists(select from public.audit_logs where table_name='payment_cases');end$$;
+rollback;
