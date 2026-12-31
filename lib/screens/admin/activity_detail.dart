@@ -28,6 +28,14 @@ class ActivityDetail extends StatelessWidget {
           ),
           ListTile(
             title: const Text('Performed by'),
+            trailing: entry['actor_id']==null?null:const Icon(Icons.chevron_right),
+            onTap: entry['actor_id']==null?null:() async {
+              try{
+                final p=await Session.auth.client.from('profiles').select('full_name,username,role,is_suspended').eq('id',entry['actor_id']).maybeSingle();
+                if(!context.mounted)return;
+                await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:Text(p?['full_name']??'Former account'),content:Text(p==null?'The profile is no longer available.':"${p['username']} · ${p['role']}\n${p['is_suspended']==true?'Suspended':'Active'}"),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
+              }catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile unavailable.')));}
+            },
             subtitle: SelectableText(
               [
                 actor?['full_name'],
@@ -96,14 +104,17 @@ class _TransactionMonitorState extends State<TransactionMonitor> {
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: records,
       builder: (context, s) {
-        if (s.connectionState != ConnectionState.done)
+        if (s.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
-        if (s.hasError)
+        }
+        if (s.hasError) {
           return const Center(
             child: Text('Could not load payments. Tap refresh to retry.'),
           );
-        if (s.data!.isEmpty)
+        }
+        if (s.data!.isEmpty) {
           return const Center(child: Text('No payment records yet.'));
+        }
         return ListView(
           children: [
             for (final r in s.data!)

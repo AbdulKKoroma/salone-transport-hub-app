@@ -1,3 +1,5 @@
+import 'audit_history.dart';
+import '../common/payment_cases.dart';
 import 'activity_detail.dart';
 import '../../services/auth_service.dart';
 import '../../services/trip_sync.dart';
@@ -32,8 +34,9 @@ class AdminDashboardView extends StatelessWidget {
           if(report==null && sync.error==null) return const Center(child:CircularProgressIndicator());
           return RefreshIndicator(onRefresh:sync.refresh,child:ListView(padding:const EdgeInsets.all(16),physics:const AlwaysScrollableScrollPhysics(),children:[
             const SectionTitle('Administrator dashboard'),
+            ListTile(leading:const Icon(Icons.account_circle_outlined),title:const Text('My administrator profile'),onTap:()=>Navigator.pushNamed(context,AppRoutes.profile)),
             if(sync.error!=null) TextButton(onPressed:sync.refresh,child:Text(sync.error!)),
-            if(report!=null && report.isNotEmpty) GridView.count(crossAxisCount:2,shrinkWrap:true,
+            if(report!=null && report.isNotEmpty) GridView.count(crossAxisCount:MediaQuery.sizeOf(context).width>=850?3:2,shrinkWrap:true,
               physics:const NeverScrollableScrollPhysics(),crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.5,
               children:[
                 for(final item in report.first.entries) StatCard(label:item.key,value:item.value.toString(),
@@ -52,8 +55,9 @@ class AdminDashboardView extends StatelessWidget {
                   }),
               ]),
             ListTile(leading:const Icon(Icons.payments_outlined),title:const Text('Recent transactions'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const TransactionMonitor()))),
-            const SectionTitle('Recent audit activity'),
-            for(final r in sync.boards['audit'] ?? <Map<String,dynamic>>[]) ListTile(
+            ListTile(leading:const Icon(Icons.forum_outlined),title:const Text('Payment cases'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const PaymentCases(admin:true)))),
+SectionTitle('Recent audit activity',actionLabel:'See all',onAction:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AuditHistory()))),
+            for(final r in (sync.boards['audit'] ?? <Map<String,dynamic>>[]).take(3)) ListTile(
               trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ActivityDetail(entry:r))),
               title:Text("${r['action']} · ${r['table_name']} #${r['record_id'] ?? ''}"),
               subtitle:Text(DateTime.parse(r['created_at']).toLocal().toString().split('.').first)),
