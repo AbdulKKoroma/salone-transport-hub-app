@@ -1,3 +1,6 @@
+import 'earnings_screen.dart';
+import '../common/regular_rides.dart';
+import '../common/payment_cases.dart';
 import '../../services/auth_service.dart';
 import '../../services/trip_sync.dart';
 import 'package:flutter/material.dart';
@@ -55,7 +58,11 @@ class DriverHomeView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              if (!driver.verified)
+              if(AuthService.enabled) ListTile(leading:const Icon(Icons.account_balance_wallet_outlined),title:const Text('Earnings'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const EarningsScreen()))),
+if(AuthService.enabled)...[ListTile(leading:const Icon(Icons.date_range_outlined),title:const Text('Regular rides'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const RegularRides(driver:true)))),
+ListTile(leading:const Icon(Icons.forum_outlined),title:const Text('Payment cases'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const PaymentCases()))),
+],
+if (!driver.verified)
                 NoteBox(
                   text: 'Your account is waiting for verification by the administrator. You cannot receive requests yet.',
                   icon: Icons.hourglass_top,

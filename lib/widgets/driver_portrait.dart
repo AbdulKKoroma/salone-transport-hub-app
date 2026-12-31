@@ -1,7 +1,9 @@
+import '../core/app_preferences.dart';
 import '../core/session.dart';
 import '../services/auth_service.dart';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -28,10 +30,17 @@ class _DriverPortraitState extends State<DriverPortrait> {
   final _preferences = SharedPreferencesAsync();
   late Future<Uint8List?> _image = _load();
   bool _busy = false;
+  bool lowData = AppPreferences.instance.lowData;
+  @override void initState(){super.initState();AppPreferences.instance.addListener(networkChanged);}
+  @override void dispose(){AppPreferences.instance.removeListener(networkChanged);super.dispose();}
+  void networkChanged(){
+    if(lowData!=AppPreferences.instance.lowData){lowData=AppPreferences.instance.lowData;setState(()=>_image=_load());}
+  }
 
   String get _key => 'driver-portrait.${widget.driver.username}';
 
   Future<Uint8List?> _load() async {
+    if(AppPreferences.instance.lowData && !widget.editable)return null;
     final encoded = AuthService.enabled
         ? await Session.auth.client.rpc('profile_photo',params:{'handle':widget.driver.username}) as String?
         : await _preferences.getString(_key);
@@ -65,10 +74,15 @@ class _DriverPortraitState extends State<DriverPortrait> {
           return;
         }
         bytes = await file.readAsBytes();
-        final preview = await decodeImageFromList(bytes);
-        preview.dispose();
         if(AuthService.enabled) {
-          await Session.auth.client.rpc('save_photo',params:{'picture_text':base64Encode(bytes)});
+          final codec=await ui.instantiateImageCodec(bytes,targetWidth:128,targetHeight:128);
+          final frame=await codec.getNextFrame();
+          codec.dispose();
+          try {
+            final pixels=await frame.image.toByteData(format:ui.ImageByteFormat.rawStraightRgba);
+            if(pixels==null)throw StateError('Invalid image');
+            await Session.auth.client.functions.invoke('profile-photo',body:pixels.buffer.asUint8List(pixels.offsetInBytes,pixels.lengthInBytes));
+          } finally {frame.image.dispose();}
         } else { await _preferences.setString(key, base64Encode(bytes)); }
       }
       if (mounted && widget.driver == owner) setState(() => _image = Future.value(bytes));
