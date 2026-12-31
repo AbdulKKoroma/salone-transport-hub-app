@@ -1,3 +1,4 @@
+import '../services/auth_service.dart';
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
@@ -65,6 +66,12 @@ class AppRouter {
       return _page(const WelcomeScreen(), settings);
     }
 
+    const adminRoutes={AppRoutes.admin,AppRoutes.fareEdit,AppRoutes.reviewReport,AppRoutes.adminPassengers,AppRoutes.adminRequests};
+    final role=AppState.instance.currentUser?.role;
+    if ((adminRoutes.contains(name) && role!=UserRole.administrator) ||
+        (name==AppRoutes.driver && role!=UserRole.driver) || (name==AppRoutes.passenger && role!=UserRole.passenger)) {
+      return _page(const WelcomeScreen(),settings);
+    }
     switch (name) {
       case AppRoutes.splash:
         return _page(const SplashScreen(), settings);
@@ -77,6 +84,7 @@ class AppRouter {
       case AppRoutes.guestFares:
         return _page(const FaresScreen(title: 'Browse fares'), settings);
       case AppRoutes.socialLogin:
+        if(AuthService.enabled)return _page(const LoginScreen(),settings);
         final provider = settings.arguments is String ? settings.arguments! as String : 'Google';
         return _page(SocialLoginScreen(provider: provider), settings);
       case AppRoutes.placePicker:
