@@ -33,6 +33,18 @@ class _AdminShellState extends State<AdminShell> {
       listenable: state,
       builder: (context, _) {
         final unread = AuthService.enabled ? TripSync.instance.unread : state.unreadCount(state.currentUser?.username ?? '');
+        final bar=NavBar(
+            index: _index,
+            unread: unread,
+            onTap: (i) => setState(() => _index = i),
+            items: const [
+              NavItem('Dashboard', Icons.dashboard_outlined, Icons.dashboard),
+              NavItem('Drivers', Icons.badge_outlined, Icons.badge),
+              NavItem('Fares', Icons.payments_outlined, Icons.payments),
+              NavItem('Reports', Icons.flag_outlined, Icons.flag),
+              NavItem('Alerts', Icons.notifications_none, Icons.notifications, isAlerts: true),
+            ],
+          );
         return Scaffold(
           appBar: AppTopBar(title: _titles[_index]),
           drawer: const AppDrawer(
@@ -42,7 +54,7 @@ class _AdminShellState extends State<AdminShell> {
               DrawerItem('About', Icons.info_outline, AppRoutes.about),
             ],
           ),
-          body: SafeArea(
+          body: bar.around(context,SafeArea(
             top: false,
             child: IndexedStack(
               index: _index,
@@ -54,19 +66,8 @@ class _AdminShellState extends State<AdminShell> {
                 const NotificationsView(),
               ],
             ),
-          ),
-          bottomNavigationBar: NavBar(
-            index: _index,
-            unread: unread,
-            onTap: (i) => setState(() => _index = i),
-            items: const [
-              NavItem('Dashboard', Icons.dashboard_outlined, Icons.dashboard),
-              NavItem('Drivers', Icons.badge_outlined, Icons.badge),
-              NavItem('Fares', Icons.payments_outlined, Icons.payments),
-              NavItem('Reports', Icons.flag_outlined, Icons.flag),
-              NavItem('Alerts', Icons.notifications_none, Icons.notifications, isAlerts: true),
-            ],
-          ),
+          )),
+          bottomNavigationBar: NavBar.wide(context)?null:bar,
         );
       },
     );

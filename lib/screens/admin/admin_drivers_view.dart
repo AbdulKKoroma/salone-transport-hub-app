@@ -1,3 +1,4 @@
+import '../common/school_handovers.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -249,6 +250,7 @@ class _LiveDriversState extends State<_LiveDrivers> {
         InfoRow('Type', driver['driver_type'] as String),
         InfoRow('Vehicle', driver['vehicle_description'] as String),
         InfoRow('Plate', driver['plate_number'] as String),
+        if(!suspended && driver['is_verified']==true)TextButton.icon(icon:const Icon(Icons.school_outlined),label:const Text('Review school-run eligibility'),onPressed:()=>reviewSchoolDriver(context,id,driver['plate_number'] as String)),
         if (suspended) Text("Suspended · ${profile?['suspend_reason']??''}"),
         if(profile!=null) TextButton.icon(onPressed:_approving.contains(id)?null:()=>_access(id,suspended),
           icon:Icon(suspended?Icons.lock_open:Icons.block),label:Text(suspended?'Reinstate driver':'Suspend driver')),
