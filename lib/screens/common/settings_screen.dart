@@ -1,3 +1,9 @@
+import 'privacy_center.dart';
+import '../../services/device_alerts.dart';
+import '../../widgets/device_alert_setting.dart';
+import '../../core/session.dart';
+import '../../services/auth_service.dart';
+import '../../core/app_routes.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -5,7 +11,7 @@ import '../../models/models.dart';
 import '../admin/admin_fares_view.dart';
 import '../../core/app_palette.dart';
 import '../../core/app_preferences.dart';
-import '../../services/currency_service.dart';
+
 import '../../core/ui_helpers.dart';
 import '../../state/app_state.dart';
 import '../../widgets/app_buttons.dart';
@@ -25,7 +31,7 @@ class SettingsScreen extends StatelessWidget {
       listenable: prefs,
       builder: (context, _) {
         final user = AppState.instance.currentUser;
-        final example = CurrencyService.secondary(12.0, prefs.currency);
+        
         return Scaffold(
           appBar: const AppTopBar(title: 'Settings'),
           body: SafeArea(
@@ -42,7 +48,7 @@ class SettingsScreen extends StatelessWidget {
                     title: Text(user?.name ?? 'Guest'),
                     subtitle: Text(user == null
                         ? 'Preferences apply until you sign in.'
-                        : 'Personal preferences for this demo session.'),
+                        : 'Preferences for this account.'),
                   ),
                   if (user?.role == UserRole.administrator) ...[
                     const SectionTitle('Platform settings'),
@@ -62,6 +68,10 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ],
+                  const SectionTitle('Account and support'),
+                  if(user!=null && AuthService.enabled && DeviceAlerts.supported) const DeviceAlertSetting(),
+                  ListTile(leading: const Icon(Icons.privacy_tip_outlined),title: const Text('Privacy, terms and account controls'), onTap: () => Navigator.push(context,MaterialPageRoute<void>(builder: (_) => const PrivacyCenter()))),
+                  SwitchListTile(title:const Text('Low-data mode'),subtitle:const Text('Hide trip map tiles, skip profile photo downloads and refresh less often.'),value:prefs.lowData,onChanged:(v)async{try{await prefs.setLowData(v);}catch(_){if(context.mounted)showMessage(context,'Could not save this device setting.',error:true);}}),
                   const SectionTitle('Appearance'),
                   AppCard(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -102,52 +112,6 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SectionTitle('Prices'),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Also show prices in',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Choose a currency to show an estimate alongside fares in leones.',
-                          style: TextStyle(color: AppColors.textSecondary, height: 1.35),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final code in CurrencyService.options)
-                              ChoiceChip(
-                                label: Text(code == 'NLe' ? 'NLe only' : CurrencyService.label(code)),
-                                selected: prefs.currency == code,
-                                selectedColor: AppColors.greenDark,
-                                backgroundColor: AppColors.surface,
-                                side: BorderSide(color: AppColors.border),
-                                labelStyle: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: prefs.currency == code ? Colors.white : AppColors.textPrimary,
-                                ),
-                                showCheckmark: false,
-                                onSelected: (_) => prefs.setCurrency(code),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          example == null
-                              ? 'Fare preview · NLe 12.0'
-                              : 'Fare preview · NLe 12.0 ($example)',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   SecondaryButton(
                     label: 'Restore personal defaults',
                     icon: Icons.restart_alt,
@@ -155,7 +119,7 @@ class SettingsScreen extends StatelessWidget {
                       final ok = await confirmAction(
                         context,
                         title: 'Restore personal defaults?',
-                        message: 'Use light mode, a green accent and ${user?.homeCurrency ?? 'NLe'} for displayed fares?',
+                        message: 'Use light mode, a green accent and leones for displayed fares?',
                         confirmLabel: 'Restore',
                       );
                       if (!ok || !context.mounted) return;
@@ -163,15 +127,17 @@ class SettingsScreen extends StatelessWidget {
                       showMessage(context, 'Appearance and currency restored.');
                     },
                   ),
+                  if (user != null) ...[
+                    ListTile(leading: const Icon(Icons.logout), title: const Text('Log out'), onTap: () async {
+                      await Session.logout();
+                      if (context.mounted) Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.welcome, (_) => false);
+                    }),
+                    if (AuthService.enabled)
+                      ListTile(textColor: Theme.of(context).colorScheme.error, iconColor: Theme.of(context).colorScheme.error,
+                        leading: const Icon(Icons.delete_outline), title: const Text('Delete my account'),
+                        onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PrivacyCenter(openDeletion:true)))),
+                  ],
                   const SizedBox(height: 12),
-                  ExpansionTile(
-                    title: const Text('About currency estimates'),
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    children: [
-                      Text('Fare estimates use reference rates dated ${CurrencyService.ratesDate}. '
-                          'The currency you choose at checkout is recorded on the receipt.'),
-                    ],
-                  ),
                 ],
               ),
             ),

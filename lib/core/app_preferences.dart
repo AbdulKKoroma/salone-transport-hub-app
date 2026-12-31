@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 import '../state/app_state.dart';
@@ -20,6 +21,17 @@ class AppPreferences extends ChangeNotifier {
   AccentOption _accent = AccentOption.green;
   String _currency = 'NLe';
 
+  bool lowData = false;
+  Future<void> loadNetworkPreference() async {
+    try { lowData = await SharedPreferencesAsync().getBool('network.lowData') ?? false; }
+    catch (_) { lowData = false; }
+  }
+  Future<void> setLowData(bool value) async {
+    await SharedPreferencesAsync().setBool('network.lowData',value);
+    lowData=value;
+    notifyListeners();
+    _rebuildEverything();
+  }
   bool get dark => _dark;
   AccentOption get accent => _accent;
 
@@ -52,7 +64,7 @@ class AppPreferences extends ChangeNotifier {
       (option) => option.name == user.accentName,
       orElse: () => AccentOption.green,
     );
-    _currency = user.currency;
+    _currency = 'NLe';
     _applyTheme();
   }
 
@@ -68,7 +80,7 @@ class AppPreferences extends ChangeNotifier {
   void restoreDefaults() {
     _dark = false;
     _accent = AccentOption.green;
-    _currency = AppState.instance.currentUser?.homeCurrency ?? 'NLe';
+    _currency = 'NLe';
     _saveToUser();
     _applyTheme();
   }
