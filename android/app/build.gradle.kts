@@ -4,7 +4,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+if (file("google-services.json").isFile) apply(plugin = "com.google.gms.google-services")
+
+val store = providers.environmentVariable("SALONE_KEYSTORE").orNull
 android {
+    signingConfigs {
+        if (store != null) create("saloneRelease") {
+            storeFile = file(store)
+            storePassword = providers.environmentVariable("SALONE_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("SALONE_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("SALONE_KEY_PASSWORD").get()
+        }
+    }
     namespace = "com.example.salone_transport_hub"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -27,9 +38,8 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Distributable release builds require the private upload keystore.
+            signingConfig = store?.let { signingConfigs.getByName("saloneRelease") }
         }
     }
 }
@@ -42,4 +52,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }
