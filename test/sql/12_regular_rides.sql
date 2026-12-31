@@ -1,0 +1,26 @@
+begin;
+\ir fixtures/mobility.inc
+set local role authenticated;
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000001',true);
+select set_config('test.plan',public.offer_regular_ride(970001,current_date+1,current_date+7,'07:00','16:00')::text,true);
+do $$begin assert(select count(*)=10 from public.regular_legs);assert (select count(*)=1 from public.regular_plans);
+assert current_setting('test.plan')::bigint=public.offer_regular_ride(970001,current_date+1,current_date+7,'07:00','16:00');
+assert not has_table_privilege('authenticated','public.regular_pickup_checks','select');end$$;
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000005',true);
+do $$begin assert not exists(select from public.regular_plans);assert not exists(select from public.regular_legs);
+begin perform public.answer_regular_ride(current_setting('test.plan')::bigint,'accepted');raise exception 'outsider accepted' using errcode='XX000';exception when no_data_found then null;end;end$$;
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000002',true);
+select public.answer_regular_ride(current_setting('test.plan')::bigint,'accepted');
+select set_config('test.leg',(select min(id)::text from public.regular_legs),true);
+reset role;
+update public.regular_legs set departure=now() where id=current_setting('test.leg')::bigint;
+set local role authenticated;
+select public.regular_leg_action(current_setting('test.leg')::bigint,'arrive');
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000001',true);
+select set_config('test.code',public.regular_leg_action(current_setting('test.leg')::bigint,'code'),true);
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000002',true);
+do $$begin assert public.regular_leg_action(current_setting('test.leg')::bigint,'depart','x')='Incorrect pickup code.';assert public.regular_leg_action(current_setting('test.leg')::bigint,'depart',current_setting('test.code'))='travelling';end$$;
+select public.regular_leg_action(current_setting('test.leg')::bigint,'finish');
+select set_config('request.jwt.claim.sub','77000000-0000-0000-0000-000000000005',true);
+do $$begin assert not exists(select from public.trip_events);end$$;
+rollback;
