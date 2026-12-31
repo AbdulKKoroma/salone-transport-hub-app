@@ -1,3 +1,5 @@
+import '../common/regular_rides.dart';
+import '../common/payment_cases.dart';
 import '../common/live_rides_view.dart';
 import '../../services/auth_service.dart';
 import '../../services/trip_sync.dart';
@@ -93,6 +95,13 @@ class PassengerHomeView extends StatelessWidget {
                 icon: Icons.compare_arrows,
                 onPressed: () => Navigator.pushNamed(context, AppRoutes.compare),
               ),
+              if(AuthService.enabled)...[ListTile(leading:const Icon(Icons.date_range_outlined),title:const Text('Regular rides'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const RegularRides(driver:false)))),
+ListTile(leading:const Icon(Icons.forum_outlined),title:const Text('Payment cases'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const PaymentCases()))),
+],
+if(AuthService.enabled) ListTile(leading:const Icon(Icons.receipt_long),title:const Text('My payments & receipts'),
+                subtitle:const Text('Completed trips, outstanding fares and payment history'),
+                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('My payments & receipts')),
+                  body:const LiveRidesView(board:'passenger',history:true))))),
               if (AuthService.enabled && rides.isNotEmpty) ListTile(
                 leading:const Icon(Icons.route_outlined), title:Text("${rides.first['pickup']} → ${rides.first['destination']}"),
                 subtitle:Text("${rides.first['code']} · ${rides.first['status'].toString().replaceAll('_',' ')}"),

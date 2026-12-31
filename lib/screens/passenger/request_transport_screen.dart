@@ -51,7 +51,7 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
   late String? _mode = widget.initialMode;
   int _people = 1;
   int _freeSeats = 0;
-  late String _payCurrency = AppPreferences.instance.currency;
+  static const _payCurrency = 'NLe';
   bool _scheduled = false;
   DateTime? _when;
 
@@ -373,19 +373,7 @@ class _RequestTransportScreenState extends State<RequestTransportScreen> {
                   ),
                   const SizedBox(height: 10),
                   if (quote.isAvailable) ...[
-                    const SectionTitle('How will you pay?'),
-                    AppDropdown(
-                      label: 'Pay in',
-                      icon: Icons.payments_outlined,
-                      value: CurrencyService.label(_payCurrency),
-                      items: [
-                        for (final c in CurrencyService.acceptedPayments) CurrencyService.label(c),
-                      ],
-                      onChanged: (v) => setState(
-                        () => _payCurrency = (v ?? 'NLe').split(' ').first,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
+                    const SectionTitle('Trip fare in leones'),
                     _PaymentCard(
                       currency: _payCurrency,
                       total: FareService.requestTotal(
@@ -467,7 +455,7 @@ class _PaymentCard extends StatelessWidget {
           const SizedBox(height: 10),
           NoteBox(
             text:
-                'Prices are set in leones (NLe). This prototype takes no real payment. Accepting foreign currency in Sierra Leone must follow Bank of Sierra Leone rules.',
+                'Pay the driver externally after travel, then report the payment for confirmation.',
             icon: Icons.gavel,
             color: AppColors.amber,
             background: AppColors.amberTint,
