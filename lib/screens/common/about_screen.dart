@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import 'privacy_center.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -26,7 +28,7 @@ class AboutScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.green),
               ),
-              Text('Version 1.0 (PROG 202, Assignment 2)',
+              Text('Version 1.1.0 · Group 3, Limkokwing University',
                   textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
               const SizedBox(height: 20),
               const AppCard(
@@ -37,8 +39,10 @@ class AboutScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+              ListTile(title:const Text('Privacy and terms'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const PrivacyCenter()))),
+              ListTile(title:const Text('Open-source licences'),onTap:()=>showLicensePage(context:context,applicationName:'Salone Transport Hub',applicationVersion:'1.1.0',applicationIcon:const AppLogo(size:56))),
               NoteBox(
-                text: 'This app is not owned, approved or endorsed by any government body, union or transport '
+                text: AuthService.enabled ? 'Connected mode. Account, trip and confirmed payment records are stored in Supabase.' : 'Offline practice mode uses fictional records. This app is not owned, approved or endorsed by any government body, union or transport '
                     'operator, and it does not set or control any transport price. Data is kept in memory only '
                     'and is lost when the app closes. Drivers, vehicles, demo passengers, requests and reports are fictional sample data.',
                 icon: Icons.gavel,
