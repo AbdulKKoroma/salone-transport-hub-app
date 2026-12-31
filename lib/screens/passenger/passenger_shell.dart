@@ -34,6 +34,7 @@ class _PassengerShellState extends State<PassengerShell> {
       listenable: state,
       builder: (context, _) {
         final unread = AuthService.enabled ? TripSync.instance.unread : state.unreadCount(state.currentUser?.username ?? '');
+        final bar=_bar(unread);
         return Scaffold(
           appBar: AppTopBar(
             title: _titles[_index],
@@ -56,7 +57,7 @@ class _PassengerShellState extends State<PassengerShell> {
               DrawerItem('About', Icons.info_outline, AppRoutes.about),
             ],
           ),
-          body: SafeArea(
+          body: bar.around(context,SafeArea(
             top: false,
             child: IndexedStack(
               index: _index,
@@ -68,14 +69,14 @@ class _PassengerShellState extends State<PassengerShell> {
                 const ProfileView(),
               ],
             ),
-          ),
-          bottomNavigationBar: _bar(unread),
+          )),
+          bottomNavigationBar: NavBar.wide(context)?null:bar,
         );
       },
     );
   }
 
-  Widget _bar(int unread) {
+  NavBar _bar(int unread) {
     return NavBar(
       index: _index,
       unread: unread,

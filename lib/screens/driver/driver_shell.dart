@@ -33,6 +33,18 @@ class _DriverShellState extends State<DriverShell> {
       listenable: state,
       builder: (context, _) {
         final unread = AuthService.enabled ? TripSync.instance.unread : state.unreadCount(state.currentUser?.username ?? '');
+        final bar=NavBar(
+            index: _index,
+            unread: unread,
+            onTap: (i) => setState(() => _index = i),
+            items: const [
+              NavItem('Home', Icons.home_outlined, Icons.home),
+              NavItem('Requests', Icons.inbox_outlined, Icons.inbox),
+              NavItem('Trips', Icons.route_outlined, Icons.route),
+              NavItem('Alerts', Icons.notifications_none, Icons.notifications, isAlerts: true),
+              NavItem('Profile', Icons.person_outline, Icons.person),
+            ],
+          );
         return Scaffold(
           appBar: AppTopBar(title: _titles[_index]),
           drawer: const AppDrawer(
@@ -42,7 +54,7 @@ class _DriverShellState extends State<DriverShell> {
               DrawerItem('About', Icons.info_outline, AppRoutes.about),
             ],
           ),
-          body: SafeArea(
+          body: bar.around(context,SafeArea(
             top: false,
             child: IndexedStack(
               index: _index,
@@ -54,19 +66,8 @@ class _DriverShellState extends State<DriverShell> {
                 const ProfileView(),
               ],
             ),
-          ),
-          bottomNavigationBar: NavBar(
-            index: _index,
-            unread: unread,
-            onTap: (i) => setState(() => _index = i),
-            items: const [
-              NavItem('Home', Icons.home_outlined, Icons.home),
-              NavItem('Requests', Icons.inbox_outlined, Icons.inbox),
-              NavItem('Trips', Icons.route_outlined, Icons.route),
-              NavItem('Alerts', Icons.notifications_none, Icons.notifications, isAlerts: true),
-              NavItem('Profile', Icons.person_outline, Icons.person),
-            ],
-          ),
+          )),
+          bottomNavigationBar: NavBar.wide(context)?null:bar,
         );
       },
     );

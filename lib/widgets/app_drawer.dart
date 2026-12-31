@@ -57,7 +57,7 @@ class AppDrawer extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
-                  for (final item in [...items, const DrawerItem('Settings (theme, currency)', Icons.settings_outlined, AppRoutes.settings)])
+                  for (final item in [...items, const DrawerItem('Settings and privacy', Icons.settings_outlined, AppRoutes.settings)])
                     ListTile(
                       leading: Icon(item.icon, color: AppColors.green),
                       title: Text(item.label),

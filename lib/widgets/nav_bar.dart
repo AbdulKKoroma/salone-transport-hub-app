@@ -4,7 +4,8 @@ import '../core/app_colors.dart';
 
 /// One item of the bottom navigation bar.
 class NavItem {
-  const NavItem(this.label, this.icon, this.activeIcon, {this.isAlerts = false});
+  const NavItem(this.label, this.icon, this.activeIcon,
+      {this.isAlerts = false});
 
   final String label;
   final IconData icon;
@@ -48,6 +49,34 @@ class NavBar extends StatelessWidget {
       ],
     );
   }
+
+  Widget around(BuildContext context, Widget child) {
+    if (!wide(context)) return child;
+    return Row(children: [
+      NavigationRail(
+          selectedIndex: index,
+          onDestinationSelected: onTap,
+          extended: MediaQuery.sizeOf(context).width >= 1100,
+          scrollable: true,
+          destinations: [
+            for (final item in items)
+              NavigationRailDestination(
+                  icon: _icon(item, item.icon),
+                  selectedIcon: _icon(item, item.activeIcon),
+                  label: Text(item.label))
+          ]),
+      const VerticalDivider(width: 1),
+      Expanded(
+          child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: SizedBox.expand(child: child)))),
+    ]);
+  }
+
+  static bool wide(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= 760;
 
   Widget _icon(NavItem item, IconData data) {
     if (!item.isAlerts) return Icon(data);
