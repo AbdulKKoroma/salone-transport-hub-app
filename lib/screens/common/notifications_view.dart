@@ -1,7 +1,7 @@
 import '../../services/auth_service.dart';
 import '../../services/trip_sync.dart';
 import '../../core/session.dart';
-import 'live_rides_view.dart';
+import '../../services/open_alert.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
@@ -41,16 +41,9 @@ class NotificationsView extends StatelessWidget {
             for (final n in items ?? <Map<String,dynamic>>[]) ListTile(
               leading:Icon(n['is_read']==true ? Icons.notifications_none : Icons.notifications_active),
               title:Text(n['message'] as String),onTap:() async {
-                try {
-                  await Session.auth.client.from('notifications').update({'is_read':true}).eq('notification_id',n['notification_id']);
-                  if (!context.mounted) return;
-                  final board = state.currentUser?.role==UserRole.passenger ? 'passenger'
-                    : (n['message'] as String).startsWith('New ') ? 'incoming' : 'trips';
-                  if (n['request_id'] != null) {
-                    Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>Scaffold(appBar:AppBar(title:const Text('Ride')),body:LiveRidesView(board:board, selectedId:n['request_id'] as int))));
-                  }
-                  await sync.refresh();
-                } catch (_) { if(context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not open notification. Retry.'))); }
+                final uid=Session.auth.client.auth.currentUser?.id;
+                if(uid!=null)await openAlert(n['notification_id'] as int,uid);
+                await sync.refresh();
               }),
           ]));
         }
